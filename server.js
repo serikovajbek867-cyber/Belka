@@ -1,6 +1,41 @@
-const http=require('node:http'),fs=require('node:fs'),crypto=require('node:crypto');const rooms=new Map(),suits=['♣','♠','♥','♦'],ranks=['7','8','9','Q','K','10','A','J'],pts={A:11,10:10,K:4,Q:3,J:2};
-function deal(r){let d=suits.flatMap(s=>ranks.map(v=>({s,r:v})));for(let i=d.length-1;i>0;i--){let j=crypto.randomInt(i+1);[d[i],d[j]]=[d[j],d[i]]}r.hands=r.players.map((_,i)=>d.slice(i*8,i*8+8));r.trump=suits[crypto.randomInt(4)];r.turn=r.round++%4;r.trick=[];r.score=[0,0];r.phase='play'}
-function suit(r,c){return c.r==='J'||c.s===r.trump?'T':c.s}function power(c){return c.r==='J'?20-suits.indexOf(c.s):ranks.indexOf(c.r)}function legal(r,p){let h=r.hands[p],a=r.trick.length?h.filter(c=>suit(r,c)===suit(r,r.trick[0].c)):h;return a.length?a:h}function beats(r,a,b){return suit(r,a)==='T'&&suit(r,b)!=='T'||suit(r,a)===suit(r,b)&&power(a)>power(b)}
-function play(r,p,i){if(r.phase!=='play'||r.turn!==p)throw Error('Не твой ход');let c=r.hands[p][i];if(!legal(r,p).includes(c))throw Error('Недопустимая карта');r.hands[p].splice(i,1);r.trick.push({p,c});r.turn=(p+1)%4;if(r.trick.length===4){let w=r.trick.reduce((a,b)=>beats(r,b.c,a.c)?b:a);r.score[w.p%2]+=r.trick.reduce((n,x)=>n+(pts[x.c.r]||0),0);r.turn=w.p;r.phase='pause';setTimeout(()=>{r.trick=[];if(r.hands.every(h=>!h.length)){if(r.score[0]!==r.score[1])r.match[r.score[0]>r.score[1]?0:1]++;r.phase='result';setTimeout(()=>{if(Math.max(...r.match)>=6)r.phase='end';else deal(r)},2400)}else r.phase='play'},1000)}}
-function view(r,p){return {code:r.code,p,players:r.players.map(({name,ready})=>({name,ready})),phase:r.phase,hand:r.hands?.[p]||[],counts:r.hands?.map(h=>h.length)||[],trump:r.trump,turn:r.turn,trick:r.trick||[],score:r.score||[0,0],match:r.match,round:r.round,chat:r.chat,legal:r.phase==='play'&&r.turn===p?legal(r,p).map(c=>r.hands[p].indexOf(c)):[]}}
-const server=http.createServer(async(req,res)=>{try{if(req.url==='/'||req.url.startsWith('/?')){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(__dirname+'/index.html'))}if(req.url!='/api'||req.method!=='POST'){res.statusCode=404;return res.end()}let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>16000)throw Error('Too large')}let a=JSON.parse(raw),r=rooms.get(a.code),p; if(a.action==='create'){let code;do{code=crypto.randomBytes(3).toString('hex')}while(rooms.has(code));r={code,players:[],phase:'lobby',round:0,match:[0,0],chat:[]};rooms.set(code,r)}if(!r)throw Error('Комната не найдена');if(['create','join'].includes(a.action)){if(r.phase!=='lobby'||r.players.length>=4)throw Error('Комната заполнена');let token=crypto.randomBytes(24).toString('hex');r.players.push({name:String(a.name||'Игрок').slice(0,24),token,ready:false});return res.end(JSON.stringify({code:r.code,token}))}p=r.players.findIndex(x=>x.token===a.token);if(p<0)throw Error('Нет доступа');if(a.action==='ready'&&r.phase==='lobby'){r.players[p].ready=!r.players[p].ready;if(r.players.length===4&&r.players.every(x=>x.ready))deal(r)}if(a.action==='play')play(r,p,a.i);if(a.action==='swap'&&p===0&&r.phase==='lobby'&&r.players.length===4&&[1,3].includes(a.i)){[r.players[2],r.players[a.i]]=[r.players[a.i],r.players[2]];r.players.forEach(x=>x.ready=false)}if(a.action==='chat'){r.chat.push({name:r.players[p].name,msg:String(a.msg).slice(0,300)});r.chat=r.chat.slice(-40)}if(a.action==='rematch'&&r.phase==='end'){r.players[p].ready=false;if(r.players.every(x=>!x.ready)){r.round=0;r.match=[0,0];deal(r);r.players.forEach(x=>x.ready=true)}}res.setHeader('Content-Type','application/json');res.end(JSON.stringify(view(r,p)))}catch(e){res.statusCode=400;res.end(JSON.stringify({error:e.message}))}});server.listen(process.env.PORT||3000,'0.0.0.0');
+'use strict';
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {DatabaseSync}=require('node:sqlite');
+const web=path.join(__dirname,'web');
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.webp':'image/webp','.png':'image/png'};
+async function main(){
+ const {sqlStore}=await import('./server/store.mjs');
+ const {roomHandler}=await import('./server/rooms.mjs');
+ const base=process.env.BELKA_DATA_DIR||path.join(__dirname,'data');
+ fs.mkdirSync(base,{recursive:true});
+ const db=new DatabaseSync(path.join(base,'rooms.sqlite'));
+ db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;');
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='rooms'").get())db.exec(fs.readFileSync(path.join(__dirname,'drizzle/0000_rooms.sql'),'utf8'));
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e}
+ const store=sqlStore({prepare(sql){return{bind(...args){const stmt=db.prepare(sql);return{first:()=>stmt.get(...args),run:()=>({meta:{changes:stmt.run(...args).changes}})}}}}});
+ const api=roomHandler(store);
+ const srv=http.createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,'http://localhost');
+   if(url.pathname==='/api/room'){
+    const parts=[];let bytes=0;for await(const c of req){bytes+=c.length;if(bytes>28000){res.writeHead(413);res.end();return}parts.push(c)}
+    const host=req.headers.host||'localhost';const protocol=req.headers['x-forwarded-proto']?.split(',')[0]?.trim()==='https'?'https':'http';
+    const args={method:req.method,headers:req.headers};if(!['GET','HEAD'].includes(req.method))args.body=Buffer.concat(parts);
+    const response=await api(new Request(protocol+'://'+host+'/api/room',args));
+    res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());return
+   }
+   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end()}
+   const pathname=decodeURIComponent(url.pathname),file=path.resolve(web,'.'+(pathname==='/'?'/index.html':pathname));
+   if(!file.startsWith(web+path.sep)||!types[path.extname(file)]||!fs.existsSync(file)){res.writeHead(404);return res.end()}
+   res.setHeader('Content-Type',types[path.extname(file)]);res.setHeader('Cache-Control','no-cache');
+   if(req.method==='HEAD')return res.end();
+   fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+  }catch{if(!res.headersSent)res.writeHead(400);res.end()}
+ });
+ const idx=process.argv.indexOf('--port');const port=Number(idx>=0?process.argv[idx+1]:process.env.PORT||3000);
+ srv.listen(port,'0.0.0.0',()=>console.log('Belka listening',srv.address().port));
+}
+main().catch(err=>{console.error(err);process.exitCode=1});
