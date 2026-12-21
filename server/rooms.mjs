@@ -76,13 +76,14 @@ function apply(room, key, input, now) {
     startWhenReady(room,now);
   } else if(action==='addBot'||action==='removeBot'){
     requireState(!room.game&&room.host===key,'hostOnly',403);
-    const bot=room.seats.findIndex(p=>p?.bot);
+    const bots=room.seats.filter(p=>p?.bot).length;
     if(action==='addBot'){
       const empty=room.seats.lastIndexOf(null);
-      requireState(bot<0&&empty>=0,'roomFull',409);
-      room.seats[empty]={bot:true,name:'Бот',ready:true};
+      requireState(bots<2&&empty>=0,'roomFull',409);
+      room.seats[empty]={bot:true,name:bots?'Бот 2':'Бот',ready:true};
       startWhenReady(room,now);
     }else{
+      const bot=room.seats.findIndex(p=>p?.bot);
       requireState(bot>=0);
       room.seats[bot]=null;
     }
