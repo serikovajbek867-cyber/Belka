@@ -15,3 +15,17 @@ html[data-appearance=dark] :is(.logicon.red,.error){color:#ffaba3!important}
 
 
 .seat strong{max-width:clamp(54px,13cqw,150px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dealt .handcard{animation:belkaDeal .28s ease-out both}.collecting .played{animation:belkaGather 1.1s ease-in both}@keyframes belkaDeal{from{opacity:.15;translate:0 14px}to{opacity:1;translate:0 0}}@keyframes belkaGather{0%,80%{opacity:1}100%{opacity:.7}}
+
+
+/* Four six-card eye display */
+.eyes-ritual-host{position:relative;z-index:3;margin:8px auto 0;max-width:440px;padding:0 12px;}
+.eye-ritual{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;}
+.eye-pair{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;color:var(--ink,#f5e8ce);font-size:11px;text-shadow:0 1px 2px #0008;}
+.eye-stack{display:flex;justify-content:center;gap:5px;width:100%;}
+.eye-card{width:clamp(34px,8vw,48px);height:65px;border:1px solid #d7c08a;border-radius:6px;background:linear-gradient(145deg,#f6e8c9,#d8c18e);color:#25251f;box-shadow:0 2px 5px #0005;display:flex;flex-direction:column;justify-content:space-between;padding:3px;overflow:hidden;}
+.eye-card.red{color:#a33b37}.eye-card-head,.eye-card-foot{display:flex;justify-content:space-between;font-weight:800;font-size:10px;line-height:1;}.eye-card-foot{transform:rotate(180deg)}
+.eye-patterns{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;flex:1;align-content:center;padding:3px 1px;}
+.eye-patterns span{display:grid;place-items:center;border:1px solid #a58a56;border-radius:2px;background:#756b56;color:transparent;font-size:9px;transition:background .35s,color .35s,transform .35s;}
+.eye-patterns span.revealed{background:#d3b071;color:#45351f;transform:scale(1.04);}
+.eye-pair> b{font-size:10px;opacity:.9;}
+@media(max-width:520px){.eyes-ritual-host{margin-top:5px}.eye-card{height:54px}.eye-ritual{gap:6px}}
