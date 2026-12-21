@@ -34,7 +34,8 @@ function eyeRitual(){
   const progress=Math.max(0,Math.min(12,g.marks?.[team]||0));
   return '<div class="eye-pair team-'+team+'"><small>'+t(team?'them':'us')+'</small><div class="eye-stack">'+pair.map((s,index)=>{
    const opened=Math.max(0,Math.min(6,progress-index*6));
-   return '<div class="eye-card '+(red(s)?'red':'black')+'" aria-label="6'+s+'"><div class="eye-card-head">6<span>'+s+'</span></div><div class="eye-patterns">'+Array.from({length:6},(_,i)=>'<span class="'+(i<opened?'revealed':'')+'"><i>✥</i></span>').join('')+'</div><div class="eye-card-foot">6<span>'+s+'</span></div></div>'
+   const symbols=Array.from({length:6},(_,i)=>'<span class="eye-symbol">'+(team?'♥':'♣')+'</span>').join('');
+   return '<div class="eye-card '+(red(s)?'red':'black')+'" style="--opened:'+opened+'" aria-label="6'+s+'"><div class="eye-card-head">6<span>'+s+'</span></div><div class="eye-window"><div class="eye-underlay">'+symbols+'</div><div class="eye-cover" aria-hidden="true"><span>✥</span><span>✥</span><span>✥</span><span>✥</span><span>✥</span><span>✥</span></div></div><div class="eye-card-foot">6<span>'+s+'</span></div></div>'
   }).join('')+'</div><b>'+progress+'/12</b></div>'
  }).join('')+'</div>'
 }
