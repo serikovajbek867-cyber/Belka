@@ -138,7 +138,7 @@ function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dia
  if(key==='shuffle'){
   const nextButton=dlg.querySelector('[data-act="continue-shuffle"]'),cards=[...dlg.querySelectorAll('.shuffle-card')];
   if(mode==='room'&&!room?.host){if(nextButton)nextButton.hidden=true;const p=dlg.querySelector('.dialog-body p');if(p)p.textContent='Ожидаем, пока ведущий выберет способ раздачи.';}
-  if(prefs.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(nextButton&&prefs.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    nextButton.disabled=true;let remaining=cards.length;
    cards.forEach(node=>node.addEventListener('animationend',()=>{if(--remaining===0)nextButton.disabled=false},{once:true}));
   }
