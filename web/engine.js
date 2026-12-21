@@ -28,13 +28,14 @@ const Belka=(()=>{
   g.trick=[];
   if(g.hands.some(h=>h.length)){g.trickNo++;g.phase='play';return}
   const winnerTeam=g.score[0]===g.score[1]?null:Number(g.score[1]>g.score[0]);
+  if(winnerTeam!==null)g.marks[winnerTeam]++;
+  if(winnerTeam!==null&&g.score[winnerTeam]===120){g.endReason='golak';g.phase='end';return}
   if(g.round===1){
    g.chooser=winnerTeam??g.last.w%2;
    g.phase='sides';
    return;
   }
-  if(winnerTeam!==null)g.marks[winnerTeam]++;
-  g.phase=g.round===13?'end':'result';
+  g.phase=g.round===12?'end':'result';
  }
  function setSide(g,team,symbol){
   if(g.phase!=='sides'||team!==g.chooser||!['♥','♣'].includes(symbol))return false;
@@ -43,7 +44,7 @@ const Belka=(()=>{
   g.phase='result';return true
  }
  function next(g){
-  if(g.phase!=='result'||g.round>=13)throw Error('Invalid deal transition');
+  if(g.phase!=='result'||g.round>=12)throw Error('Invalid deal transition');
   return deal({round:g.round+1,marks:g.marks,force:g.force,eyes:g.eyes,seatSuits:g.seatSuits})
  }
  function unseen(g,p){
