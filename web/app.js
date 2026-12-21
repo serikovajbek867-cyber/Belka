@@ -28,6 +28,16 @@ function animal(p){const art=[
  '<path fill="#524942" d="m18 62 8-24 23-15 27 9-10 1 13 6-10 6-4 18-15 11-16 3 6-10-16 4 8-12z"/><path fill="#e8d3a3" d="m29 47 15-15 18-2 7 6-16 7-7 10-4 15-7 5 3-19-12 10z"/><path fill="#a46d3d" d="m57 39 14-3 11 8-10-1-5 8 0-7z"/><path fill="#292f2a" d="m43 41 19-6-5 7-5-2z"/>'][p];return '<svg viewBox="0 0 96 96" aria-hidden="true" style="width:100%;height:100%;background:'+['#e0ca9b','#debf89','#bdc8b3','#dac397'][p]+'">'+art+'</svg>'}
 function avatar(p){const image=p===0?prefs.avatar:mode==='room'?room?.seats[p]?.avatar:null;return '<span class="portrait">'+(image?'<img alt="" src="'+esc(image)+'">':animal(p))+'</span>'}
 function seat(p){return '<div class="seat '+side[p]+(g.turn===p&&g.phase==='play'?' acting':'')+'">'+avatar(p)+'<strong>'+esc(who(p))+'</strong><span class="role"><b>'+(g.seatSuits?.[p]||'•')+'</b>'+t(seatTypes[p])+' <span class="mini-count">'+ico('layers')+g.hands[p].length+'</span></span>'+backs(g.hands[p].length)+'</div>'}
+function eyeRitual(){
+ const specs=[['♣','♠'],['♥','♦']];
+ return '<div class="eye-ritual" aria-label="'+t('eyes')+'">'+specs.map((pair,team)=>{
+  const progress=Math.max(0,Math.min(12,g.marks?.[team]||0));
+  return '<div class="eye-pair team-'+team+'"><small>'+t(team?'them':'us')+'</small><div class="eye-stack">'+pair.map((s,index)=>{
+   const opened=Math.max(0,Math.min(6,progress-index*6));
+   return '<div class="eye-card '+(red(s)?'red':'black')+'" aria-label="6'+s+'"><div class="eye-card-head">6<span>'+s+'</span></div><div class="eye-patterns">'+Array.from({length:6},(_,i)=>'<span class="'+(i<opened?'revealed':'')+'"><i>✥</i></span>').join('')+'</div><div class="eye-card-foot">6<span>'+s+'</span></div></div>'
+  }).join('')+'</div><b>'+progress+'/12</b></div>'
+ }).join('')+'</div>'
+}
 function markRow(team,count){const symbol=g.eyes?.[team],eye=symbol||'○';
  return '<div class="marksrow"><span>'+t(team?'them':'us')+'</span><span class="marks" aria-label="'+count+' / 12">'+Array.from({length:12},(_,i)=>'<b class="'+(i<count?'on '+(symbol==='♣'?'black-eye':'red-eye'):'')+'">'+(i<count?eye:'·')+'</b>').join('')+'</span><strong>'+count+'</strong></div>'}
 function sideButtons(){return '<button class="secondary" data-act="side-black">'+t('black')+'</button><button class="secondary" data-act="side-red">'+t('redSide')+'</button>'}
@@ -43,7 +53,7 @@ function resultPanel(){
  const end=g.phase==='end',choosing=g.phase==='sides',opening=g.round===1;
  if(!end&&!choosing&&g.phase!=='result')return '';
  const a=end?g.marks:g.score;
- const heading=choosing?t(g.chooser===0?'sidePrompt':'sideWait'):opening?t('sideWon'):t(a[0]===a[1]?'tie':a[0]>a[1]?'won':'lost');
+ const heading=end&&g.endReason==='golak'?t('golakWin'):choosing?t(g.chooser===0?'sidePrompt':'sideWait'):opening?t('sideWon'):t(a[0]===a[1]?'tie':a[0]>a[1]?'won':'lost');
  let action='<small>'+t('next')+'</small>';
  if(choosing)action=g.chooser===0?'<div class="row">'+sideButtons()+'</div>':'';
  if(end)action=mode==='room'&&room.seats[0].ready?t('waitingRematch')+' '+room.seats.filter(p=>p.ready).length+'/4':button('rematch','rematch',true);
@@ -56,10 +66,10 @@ function render(){
  const dealt=renderedRound!==stamp;renderedRound=stamp;el('hand').classList.toggle('dealt',dealt);el('table').classList.toggle('collecting',g.phase==='collect');
 
  const cards=g.hands[0],myTurn=g.phase==='play'&&g.turn===0,legal=myTurn?Belka.legal(g,0):[],hints=allowedHints(),act=g.phase==='lobby'?t('waiting'):g.phase==='collect'?t('wonTrick')+' · '+who(g.turn):myTurn?t('yourTurn'):g.phase==='play'?t('turn')+' · '+who(g.turn):t(g.phase==='end'?'finish':'result');
- el('mode').textContent=(mode==='room'?t('online')+' '+(room?.code||''):t(mode));el('scorecard').innerHTML='<div class="hud-label">'+t('scoreMarks')+'</div>'+markRow(0,g.marks[0])+markRow(1,g.marks[1]);el('trump').innerHTML='<span class="suitcoin '+(red(g.trump)?'red':'')+'">'+g.trump+'</span><div><small>'+t('trump')+'</small><strong>'+t('s'+Belka.suits.indexOf(g.trump))+'</strong></div>';
+ el('mode').textContent=(mode==='room'?t('online')+' '+(room?.code||''):t(mode));el('scorecard').innerHTML='<div class="hud-label">'+t('scoreMarks')+'</div>'+markRow(0,g.marks[0])+markRow(1,g.marks[1]);el('eyes-ritual').innerHTML=eyeRitual();el('trump').innerHTML='<span class="suitcoin '+(red(g.trump)?'red':'')+'">'+g.trump+'</span><div><small>'+t('trump')+'</small><strong>'+t('s'+Belka.suits.indexOf(g.trump))+'</strong></div>';
  el('seats').innerHTML=[2,1,3].map(seat).join('');el('trick').innerHTML=g.trick.map(({p,c},i)=>'<div class="played p'+p+(i===g.trick.length-1?' latest':'')+'">'+card(c,'"')+'<small>'+esc(who(p))+'</small></div>').join('')||'<span class="emptytrick">'+(g.phase==='play'?(g.turn===0?t('yourTurn'):t('turn')+' · '+esc(who(g.turn))):'')+'</span>';el('turn').innerHTML=(prefs.avatar?'<img alt="" src="'+prefs.avatar+'" style="height:19px;width:19px;object-fit:cover;border-radius:50%">':'')+esc(act)+(myTurn&&prefs.suggest&&hints?' · '+t('recommend')+' '+Belka.pick(g,3):'');
  el('hand').innerHTML=cards.map((c,i)=>{const a=(i-(cards.length-1)/2)*1.5,valid=legal.includes(c);return card(c,'handcard '+(myTurn&&hints&&prefs.hi?(valid?'legal':'blocked'):'')+'" data-card="'+c+'" aria-disabled="'+!valid+'" style="--angle:'+a+'deg;--lift:'+Math.round(Math.abs(a)*.6)+'px"',true)}).join('');
- el('dealNo').textContent=t('deal')+' '+g.round+'/13';el('boardscore').innerHTML='<div class="scores">'+[0,1].map(i=>'<div class="scorebox"><small><span class="'+(i?'themcolor':'uscolor')+'">'+(g.eyes?.[i]||'•')+'</span> '+t(i?'theirs':'ours')+'</small><strong>'+g.score[i]+'</strong></div>').join('')+'</div><div class="scorefoot"><span>'+t('dealUnits')+'</span><span>'+t('trick')+' '+g.trickNo+' '+t('outof')+' 8</span></div>';
+ el('dealNo').textContent=t('deal')+' '+g.round+'/12';el('boardscore').innerHTML='<div class="scores">'+[0,1].map(i=>'<div class="scorebox"><small><span class="'+(i?'themcolor':'uscolor')+'">'+(g.eyes?.[i]||'•')+'</span> '+t(i?'theirs':'ours')+'</small><strong>'+g.score[i]+'</strong></div>').join('')+'</div><div class="scorefoot"><span>'+t('dealUnits')+'</span><span>'+t('trick')+' '+g.trickNo+' '+t('outof')+' 8</span></div>';
  el('round-info').textContent=g.round===1?(g.eyes?t('ourside')+' · '+t(g.eyes[0]==='♣'?'black':'redSide'):t('openingNote')):t('yourSuit')+' '+g.seatSuits[0]+' · '+t('holdsJack')+' '+who(g.trumpSeat);
  if(mode==='tutorial'&&lessonHint&&!lessonPassed){const target=el('hand').querySelector('[data-card="'+LESSONS[lessonIndex].answer+'"]');target?.classList.add('lesson-target')}
  const list=[{start:true},...g.events].slice(-4).reverse();el('events').innerHTML=list.map(e=>{let icon,title,sub,redIcon=false;if(e.start){icon=ico('cards');title=t('started');sub=t('deal')+' '+g.round}else if(e.c){icon=suit(e.c);redIcon=red(e.c);title=who(e.p)+' · '+e.c;sub=t('lastPlay')}else{icon=ico('flag');title=who(e.w)+' +'+e.points;sub=t('wonTrick')}return '<div class="logrow"><span class="logicon '+(redIcon?'red':'')+'">'+icon+'</span><span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span></div>'}).join('');
@@ -151,7 +161,7 @@ document.addEventListener('change',async e=>{const n=e.target,k=n.dataset.pref;i
 document.addEventListener('submit',async e=>{if(e.target.id!=='chat-form')return;e.preventDefault();const n=el('message');const text=n.value.trim();if(!text)return;if(await roomAction('chat',{text})&&el('message')===n&&n.value.trim()===text){n.value='';n.focus()}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(prefs.brightness==='system')applyStyle()});
 const previous=read('training-v1',null);
-if(previous?.game?.hands?.length===4&&previous.game.round>=1&&previous.game.round<=13){g=previous.game;soloId=previous.id}
+if(previous?.game?.hands?.length===4&&previous.game.round>=1&&previous.game.round<=12){g=previous.game;soloId=previous.id}
 
 applyStyle();render();const invited=new URL(location.href).searchParams.get('room')?.toUpperCase();
 if(invited&&/^[A-Z0-9]{6}$/.test(invited)){joinDraft=invited;if(restoreRoom(invited))enterRoom('resume',invited);else openDialog('friends')}else schedule();
