@@ -139,3 +139,20 @@ test('the host can add the last seat after all three guests are ready',async t=>
  for(const p of [0,1,2])assert.equal((await query(p,'ready',{ready:true})).game,null);
  assert.equal((await query(0,'addBot')).game.round,1);
 });
+
+
+test('cut cards move to the bottom, all four hands receive two-card packets, and lead starts left of dealer',()=>{
+ for(let cut=0;cut<=31;cut++){
+  const g=Belka.deal({cut,dealer:0});
+  assert.equal(g.hands.length,4);
+  assert.deepEqual(g.hands.map(h=>h.length),[8,8,8,8]);
+  assert.equal(new Set(g.hands.flat()).size,32);
+  assert.equal(g.turn,1);
+  assert.equal(g.dealer,0);
+  assert.equal(g.cut,cut);
+  const next=Belka.deal({round:2,cut,dealer:1,seatSuits:['♣','♠','♥','♦'],eyes:['♣','♥']});
+  assert.equal(next.turn,2);
+  assert.equal(next.dealer,1);
+  assert.equal(new Set(next.hands.flat()).size,32);
+ }
+});
