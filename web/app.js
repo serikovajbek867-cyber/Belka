@@ -4,7 +4,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function read(key,fallback){try{return JSON.parse(localStorage.getItem('belka.preview.'+key))??fallback}catch{return fallback}}
 function save(key,data){try{localStorage.setItem('belka.preview.'+key,JSON.stringify(data));return true}catch{return false}}
 const defaults={lang:'ru',theme:'turquoise',size:1,hi:true,suggest:false,explain:true,sound:false,volume:40,brightness:'system',motion:true,speed:'standard',level:1,roomBg:'',tableBg:'',cardBg:'',avatar:''};
-let prefs={...defaults,...read('prefs',{})},g=Belka.deal(),mode='training',room=null,activeRoom=null,soloId=randomHex(12),hist=read('results-v1',[]),dialogKey='',errorMsg='',statsTab='training',timer=null,toastTimer=null,nameDraft='',joinDraft='',note=null;
+let prefs={...defaults,...read('prefs',{})},g=Belka.deal(),mode='training',room=null,activeRoom=null,soloId=randomHex(12),hist=read('results-v1',[]),dialogKey='',errorMsg='',statsTab='training',timer=null,toastTimer=null,nameDraft='',joinDraft='',note=null,pendingNext=false;
 const langIndex=()=>({ru:0,kk:1,en:2}[prefs.lang]??0),t=k=>(phrases[k]||[k,k,k])[langIndex()],ic=k=>'<i class="icon">'+ico(k)+'</i>';
 function tell(s){clearTimeout(toastTimer);el('toast').textContent=s;toastTimer=setTimeout(()=>el('toast').textContent='',3300)}
 function prefsSave(){if(!save('prefs',prefs))tell(t('keepFail'))}
@@ -84,10 +84,11 @@ function schedule(){
  if(g.phase==='play'&&g.turn!==0){fn=()=>{Belka.play(g,g.turn,Belka.pick(g,+prefs.level));beep()}}
  else if(g.phase==='collect'){delay=ms+550;fn=()=>{Belka.collect(g);if(g.phase==='end')recordResult('training',soloId);beep(true)}}
  else if(g.phase==='sides'&&g.chooser===1){fn=()=>Belka.setSide(g,1,Math.random()<.5?'♣':'♥')}
- else if(g.phase==='result'){delay=3500;fn=()=>{g=Belka.next(g)}}
+ else if(g.phase==='result'){delay=3500;fn=()=>{pendingNext=true;openDialog('shuffle')}}
  if(fn)timer=setTimeout(()=>{fn();render();schedule()},delay)
 }
-function startGame(m,force=false){stopRoomPolling();setRoomUrl('');mode=m;activeRoom=room=null;soloId=randomHex(12);g=Belka.deal({force});closeDialog();render();schedule()}
+function startGame(m,force=false,dealOptions={}){stopRoomPolling();setRoomUrl('');mode=m;activeRoom=room=null;soloId=randomHex(12);pendingNext=false;g=Belka.deal({force,cut:dealOptions.cut||0,dealer:0});closeDialog();render();schedule()}
+function startDeal(cut=0){if(pendingNext){g=Belka.next(g,{cut});pendingNext=false;closeDialog();render();schedule()}else startGame('training',prefs.soloVariant==='force',{cut})}
 function playCard(c){if(mode==='tutorial'){lessonCard(c);return}if(g.phase!=='play'||g.turn!==0){tell(t('wait'));return}
  if(!Belka.legal(g).includes(c)){tell(t(prefs.explain&&allowedHints()?'illegal':'noCard'));return}
  if(mode==='room'){roomAction('play',{card:c,round:g.round,trickNo:g.trickNo});return}
@@ -103,6 +104,8 @@ function guide(key){return '<details><summary>'+t(key)+'</summary><p>'+t({deck:'
 function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dialogKey=key;const dlg=el('dialog');let title=key,body='',back='';
  if(key==='new'){title='menu';body=choice('training','trainingSub','training','bot')+choice('tutorial','tutorialSub','learn','book')+choice('friends','friendsSub','friends','players')+'<div class="row divider">'+button('analysis','analysis',false,'chart')+button('rules','rules')+button('stats','stats')+button('appearance','appearance')+button('settings','settings')+button('lang','language')+'</div>'}
  if(key==='training'){back='new';body=selectField('variant',[['base','beta'],['force','force']],prefs.soloVariant||'base')+selectField('level',levels,prefs.level)+selectField('speed',speedOpt,prefs.speed)+toggle('hi')+'<p>'+t('current')+'</p>'+button('start','start',true,'cards')}
+ if(key==='shuffle'){title='Перетасовка';body='<div class="shuffle-stage" aria-label="Перетасовка карт">'+Array.from({length:9},(_,i)=>'<i class="shuffle-card" style="--i:'+i+'">✥</i>').join('')+'</div><p>Перемешиваем колоду перед раздачей.</p>'+button('continueShuffle','continue-shuffle',true,'cards')}
+ if(key==='deal'){title='Способ раздачи';body='<p>Колода перемешана. Выберите, как раздать карты.</p><label class="field">Снять карт сверху<select id="cut-count">'+Array.from({length:31},(_,i)=>'<option value="'+(i+1)+'" '+(i===4?'selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label><p class="note">Снятые карты переходят вниз колоды. Затем каждому игроку раздаётся по две карты за круг, пока у всех не будет по восемь.</p><button class="primary" data-act="cut-deal">Снять и раздать</button><button class="secondary" data-act="barrel-deal">Дать бочку · сразу по 8 карт</button>'}
  if(key==='friends'){
   if(connection&&room){return openDialog('lobby')}
   back='new';body='<p class="note">'+t('inviteHelp')+'</p><label class="stack">'+t('name')+'<input id="name" maxlength="24" placeholder="'+t('changename')+'" value="'+esc(nameDraft)+'"></label>';
@@ -139,7 +142,10 @@ async function copyRoom(){const u=new URL(location.href);u.searchParams.set('roo
 const modalKeys=['new','training','friends','rules','stats','settings','appearance','language','memo','hints','lobby','chat','score','samplewin','analysis'];
 function act(a){if(modalKeys.includes(a)){openDialog(a);return}switch(a){
  case 'home':case 'close':closeDialog();break;
- case 'start':startGame('training',prefs.soloVariant==='force');break;
+ case 'start':pendingNext=false;openDialog('shuffle');break;
+ case 'continue-shuffle':openDialog('deal');break;
+ case 'cut-deal':startDeal(+(el('cut-count')?.value||1));break;
+ case 'barrel-deal':startDeal(0);break;
  case 'rematch':if(mode==='room')roomAction('rematch');else startGame('training',g.force);break;
  case 'learn':setRoomUrl('');lessonStart();break;
  case 'lesson-next':if(lessonIndex===LESSONS.length-1){lessonFinished=true;render()}else lessonStart(lessonIndex+1);break;
