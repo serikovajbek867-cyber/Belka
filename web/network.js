@@ -23,6 +23,10 @@ function applyRoom(view,initial=false){
   if(g.phase==='end')recordResult('net',room.matchId);
   if(initial||!prior?.game){if(el('dialog').open)closeDialog()}
   render();
+  if(g.phase==='result'&&prior?.game?.phase!=='result'&&dialogKey!=='deal')openDialog('shuffle');
+ }else if(view.dealing){
+  if(initial||!prior?.dealing){g=Belka.deal();g.hands=[[],[],[],[]];g.phase='shuffle';render();openDialog('shuffle')}
+  else render();
  }else{
   if(initial||phaseBefore!=='room'){g=Belka.deal();g.hands=[[],[],[],[]];g.phase='lobby'}
   if(initial||phaseBefore!=='room'||priorKey==='lobby')openDialog('lobby');
