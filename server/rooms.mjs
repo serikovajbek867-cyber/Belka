@@ -122,10 +122,10 @@ function apply(room, key, input, now) {
       const cut=Math.max(0,Math.min(31,Math.trunc(Number(input.cut)||0)));
       if(room.dealing){
         const {round,dealer}=room.dealing;
-        room.game=Belka.deal({round,dealer,cut,force:room.variant==='force',marks:[0,0]});
+        room.game=Belka.deal({round,dealer,cut,barrel:input.barrel===true,force:room.variant==='force',marks:[0,0]});
       }else{
         requireState(game?.phase==='result','tableChanged',409);
-        room.game=Belka.next(game,{cut});
+        room.game=Belka.next(game,{cut,barrel:input.barrel===true});
       }
       room.dealing=null;
       setDeadline(room,now);
