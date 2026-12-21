@@ -137,6 +137,7 @@ function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dia
  el('dialog-content').innerHTML='<div class="dialog-head">'+(back?'<button class="xbtn" aria-label="'+t('back')+'" data-act="'+back+'">'+ico('arrow')+'</button>':'')+'<h2 id="dialog-title">'+t(title)+'</h2><button class="xbtn" style="margin-left:auto" data-act="close" aria-label="'+t('close')+'">'+ico('close')+'</button></div><div class="dialog-body">'+body+(errorMsg?'<p class="error" role="alert">'+esc(errorMsg)+'</p>':'')+'</div>';if(!dlg.open)dlg.showModal();
  if(key==='shuffle'){
   const nextButton=dlg.querySelector('[data-act="continue-shuffle"]'),cards=[...dlg.querySelectorAll('.shuffle-card')];
+  if(mode==='room'&&!room?.host){if(nextButton)nextButton.hidden=true;const p=dlg.querySelector('.dialog-body p');if(p)p.textContent='Ожидаем, пока ведущий выберет способ раздачи.';}
   if(prefs.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    nextButton.disabled=true;let remaining=cards.length;
    cards.forEach(node=>node.addEventListener('animationend',()=>{if(--remaining===0)nextButton.disabled=false},{once:true}));
@@ -151,8 +152,8 @@ function act(a){if(modalKeys.includes(a)){openDialog(a);return}switch(a){
  case 'home':case 'close':closeDialog();break;
  case 'start':pendingNext=false;openDialog('shuffle');break;
  case 'continue-shuffle':openDialog('deal');break;
- case 'cut-deal':startDeal(+(el('cut-count')?.value||1));break;
- case 'barrel-deal':startDeal(0);break;
+ case 'cut-deal':if(mode==='room')roomAction('deal',{cut:+(el('cut-count')?.value||1)});else startDeal(+(el('cut-count')?.value||1));break;
+ case 'barrel-deal':if(mode==='room')roomAction('deal',{cut:0});else startDeal(0);break;
  case 'rematch':if(mode==='room')roomAction('rematch');else startGame('training',g.force);break;
  case 'learn':setRoomUrl('');lessonStart();break;
  case 'lesson-next':if(lessonIndex===LESSONS.length-1){lessonFinished=true;render()}else lessonStart(lessonIndex+1);break;
