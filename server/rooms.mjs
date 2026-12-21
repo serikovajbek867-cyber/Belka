@@ -63,7 +63,7 @@ function apply(room, key, input, now) {
   if(action==='join'){
     if(room.seats.some(p=>p?.key===key))return false;
     const seat=room.seats.findIndex(p=>!p);
-    requireState(!room.game&&seat>=0,'roomFull',409);
+    requireState(!room.game&&!room.dealing&&seat>=0,'roomFull',409);
     if(!room.host)room.host=key;
     room.seats[seat]={key,name:sanitizeName(input.name),avatar:avatar(input.avatar),ready:false};
     return true;
@@ -72,11 +72,11 @@ function apply(room, key, input, now) {
   requireState(seat>=0,'seatExpired',403);
   if(action==='state')return false;
   if(action==='ready'){
-    requireState(!room.game);
+    requireState(!room.game&&!room.dealing);
     room.seats[seat].ready=input.ready===true;
     startWhenReady(room,now);
   } else if(action==='addBot'||action==='removeBot'){
-    requireState(!room.game&&room.host===key,'hostOnly',403);
+    requireState(!room.game&&!room.dealing&&room.host===key,'hostOnly',403);
     const bots=room.seats.filter(p=>p?.bot).length;
     if(action==='addBot'){
       const empty=room.seats.lastIndexOf(null);
@@ -105,7 +105,7 @@ function apply(room, key, input, now) {
     room.chat.push({name:room.seats[seat].name,text:message});
     room.chat=room.chat.slice(-40);
   } else if(action==='leave'){
-    requireState(!room.game,'activeSeat',409);
+    requireState(!room.game&&!room.dealing,'activeSeat',409);
     room.seats[seat]=null;
     if(room.host===key){
       room.host=room.seats.find(p=>p&&!p.bot)?.key??null;
