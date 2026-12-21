@@ -10,16 +10,19 @@ const Belka=(()=>{
  function winner(g){return g.trick.reduce((a,b)=>beats(b.c,a.c,g)?b:a)}
  function shuffle(cards){for(let i=cards.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cards[i],cards[j]]=[cards[j],cards[i]]}return cards}
  function sorted(a){return a.sort((x,y)=>suits.indexOf(suit(x))-suits.indexOf(suit(y))||power(y)-power(x))}
- function deal({round=1,marks=[0,0],sample=false,force=false,eyes=null,seatSuits=null,cut=0,dealer=(round-1)%4}={}){
+ function deal({round=1,marks=[0,0],sample=false,force=false,eyes=null,seatSuits=null,cut=0,barrel=false,dealer=(round-1)%4}={}){
   let deck=shuffle(suits.flatMap(s=>ranks.map(r=>r+s))), hands=[[],[],[],[]];
   if(sample){hands=[['J♣','9♣','K♠','7♠','A♥','10♥','Q♦','8♦'],[],['Q♥'],['7♥']];deck=deck.filter(c=>!hands.flat().includes(c));for(let p=0;p<4;p++){while(hands[p].length<8)hands[p].push(deck.pop())}}
   else {
    const amount=Math.max(0,Math.min(31,Math.trunc(Number(cut)||0)));
-   if(amount)deck=deck.slice(amount).concat(deck.slice(0,amount));
-   let cursor=0;
-   for(let packet=0;packet<4;packet++)for(let offset=1;offset<=4;offset++){
-    const player=(dealer+offset)%4;
-    hands[player].push(...deck.slice(cursor,cursor+2));cursor+=2;
+   if(barrel){for(let offset=1;offset<=4;offset++){const player=(dealer+offset)%4;hands[player]=deck.slice((offset-1)*8,offset*8)}}
+   else{
+    if(amount)deck=deck.slice(amount).concat(deck.slice(0,amount));
+    let cursor=0;
+    for(let packet=0;packet<4;packet++)for(let offset=1;offset<=4;offset++){
+     const player=(dealer+offset)%4;
+     hands[player].push(...deck.slice(cursor,cursor+2));cursor+=2;
+    }
    }
   }
   const jackSeat=hands.findIndex(h=>h.includes('J♣'));
@@ -53,7 +56,7 @@ const Belka=(()=>{
  }
  function next(g,{cut=0}={}){
   if(g.phase!=='result'||g.round>=12)throw Error('Invalid deal transition');
-  return deal({round:g.round+1,dealer:(g.dealer+1)%4,cut,marks:g.marks,force:g.force,eyes:g.eyes,seatSuits:g.seatSuits})
+  return deal({round:g.round+1,dealer:(g.dealer+1)%4,cut,barrel,marks:g.marks,force:g.force,eyes:g.eyes,seatSuits:g.seatSuits})
  }
  function unseen(g,p){
   return suits.flatMap(s=>ranks.map(r=>r+s)).filter(c=>!g.seen.includes(c)&&!g.hands[p].includes(c))
