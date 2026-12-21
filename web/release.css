@@ -42,3 +42,10 @@ html[data-appearance=dark] :is(.logicon.red,.error){color:#ffaba3!important}
 .eye-card-head,.eye-card-foot{flex:0 0 10px}
 @media(max-width:520px){.eye-card{height:76px}.eye-cover{transition-duration:.58s}.eye-symbol{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.eye-cover{transition:none}}
+
+
+/* Shuffle animation and deal setup */
+.shuffle-stage{height:132px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse,#2d705b,#173f35);border:2px solid #c9ae77;perspective:600px}
+.shuffle-card{position:absolute;width:58px;height:82px;display:grid;place-items:center;border:2px solid #ddc18a;border-radius:7px;background:repeating-linear-gradient(45deg,#285c4d 0 5px,#d3b77e 5px 7px);box-shadow:0 3px 8px #081d18a8;color:#e9d2a1;font:24px Georgia;animation:shuffleCards 1.35s ease-in-out both;animation-delay:calc(var(--i)*35ms)}
+@keyframes shuffleCards{0%{transform:translate(calc((var(--i) - 4)*22px),28px) rotate(calc((var(--i) - 4)*8deg));opacity:.7}35%{transform:translate(calc((4 - var(--i))*23px),-16px) rotate(calc((4 - var(--i))*11deg))}68%{transform:translate(calc((var(--i) - 4)*18px),10px) rotate(calc((var(--i) - 4)*7deg))}100%{transform:translate(0,0) rotate(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.shuffle-card{animation:none}}
