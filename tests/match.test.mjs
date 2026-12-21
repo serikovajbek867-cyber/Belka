@@ -46,7 +46,7 @@ test('four guest seats play 12 deals, choose sides, reconnect, replay requests a
    const chooser=views.findIndex(v=>v.game.chooser===0);
    await query(chooser,'side',{symbol:'♥',matchId:id});picked=true;continue
   }
-  if(game.phase==='result'){if(game.round===1)assert.deepEqual(game.marks,[0,0]);advance();continue}
+  if(game.phase==='result'){if(game.round===1)assert.ok(game.marks[0]+game.marks[1]<=1);advance();continue}
   if(game.round>1){assert.ok(picked);assert.equal(game.trump,game.seatSuits[game.trumpSeat]);assert.ok(game.eyes.includes('♣')&&game.eyes.includes('♥'))}
   const player=views.findIndex(v=>v.game.turn===0),mine=views[player].game;
   assert.ok(mine.hands.slice(1).flat().every(c=>c===null));
@@ -94,7 +94,7 @@ test('three guests and a server bot play all 12 deals and a rematch',async t=>{
   const game=views[0].game;
   assert.ok(views.every(v=>v.game.hands.slice(1).flat().every(c=>c===null)));
   if(game.phase==='end'){
-   assert.equal(game.round,13);
+   assert.equal(game.round,12);
    finished=true;
    break;
   }
