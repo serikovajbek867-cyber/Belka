@@ -13,9 +13,9 @@ function sanitizeName(value){return String(value||'').trim().slice(0,24)||'Playe
 function avatar(value){return typeof value==='string'&&value.length<=18000&&/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value)?value:''}
 function setDeadline(room, now) {
   const game=room.game;
-  if(game.phase==='play' && room.seats[game.turn]?.bot) room.due=now+BOT_MS;
-  else if(game.phase==='collect') room.due=now+COLLECT_MS;
-  else if(game.phase==='result') room.due=now+DEAL_MS;
+  if(game?.phase==='play' && room.seats[game.turn]?.bot) room.due=now+BOT_MS;
+  else if(game?.phase==='collect') room.due=now+COLLECT_MS;
+  else if(game?.phase==='result') room.due=0;
   else room.due=0;
 }
 function progress(room, now) {
@@ -23,15 +23,16 @@ function progress(room, now) {
   const game=room.game;
   if (game.phase==='play' && room.seats[game.turn]?.bot) Belka.play(game,game.turn,Belka.pick(game,2));
   else if (game.phase==='collect') Belka.collect(game);
-  else if (game.phase==='result') room.game=Belka.next(game);
+  
   setDeadline(room,now);
   return true;
 }
 function startWhenReady(room, now) {
   if(!room.seats.every(p=>p?.ready))return;
-  room.game=Belka.deal({force:room.variant==='force'});
+  room.game=null;
+  room.dealing={round:1,dealer:0};
   room.matchId=crypto.randomUUID();
-  setDeadline(room,now);
+  room.due=0;
   for(const player of room.seats) player.ready=!!player.bot;
 }
 function publicGame(g,seat) {
@@ -53,7 +54,7 @@ function view(room,key,revision){
   requireState(seat>=0,'seatExpired',403);
   return {revision,code:room.code,matchId:room.matchId,host:room.host===key,
     seats:rotated(room.seats,seat).map(p=>p?{name:p.name,avatar:p.avatar||'',ready:p.ready,bot:!!p.bot}:null),
-    variant:room.variant,hints:room.hints,chat:room.chat,due:room.due,
+    variant:room.variant,hints:room.hints,chat:room.chat,due:room.due,dealing:room.dealing||null,
     game:room.game?publicGame(room.game,seat):null
   };
 }
@@ -112,9 +113,21 @@ function apply(room, key, input, now) {
     }
   } else {
     const game=room.game;
-    requireState(game&&room.matchId===input.matchId,'tableChanged',409);
+    requireState(room.matchId===input.matchId,'tableChanged',409);
     if(action==='play'){
       requireState(input.round===game.round&&input.trickNo===game.trickNo&&Belka.play(game,seat,input.card),'tableChanged',409);
+      setDeadline(room,now);
+    } else if(action==='deal'){
+      requireState(room.host===key,'hostOnly',403);
+      const cut=Math.max(0,Math.min(31,Math.trunc(Number(input.cut)||0)));
+      if(room.dealing){
+        const {round,dealer}=room.dealing;
+        room.game=Belka.deal({round,dealer,cut,force:room.variant==='force',marks:[0,0]});
+      }else{
+        requireState(game?.phase==='result','tableChanged',409);
+        room.game=Belka.next(game,{cut});
+      }
+      room.dealing=null;
       setDeadline(room,now);
     } else if(action==='side'){
       requireState(Belka.setSide(game,seat%2,input.symbol),'tableChanged',409);
@@ -146,7 +159,7 @@ export function roomHandler(store,clock=Date.now){
    if(input.action!=='state')requireState(typeof input.id==='string'&&/^[\w-]{8,80}$/.test(input.id));
    if(input.action==='create'){
      await store.expire(now-ROOM_LIFETIME);
-     const room={code,host:key,seats:[{key,name:sanitizeName(input.name),avatar:avatar(input.avatar),ready:false},null,null,null],game:null,matchId:null,variant:'base',hints:true,chat:[],due:0,receipts:[]};
+     const room={code,host:key,seats:[{key,name:sanitizeName(input.name),avatar:avatar(input.avatar),ready:false},null,null,null],game:null,matchId:null,variant:'base',hints:true,chat:[],due:0,dealing:null,receipts:[]};
      if(await store.create(code,room,now))return json(view(room,key,1));
    }
    for(let retry=0;retry<10;retry++){
