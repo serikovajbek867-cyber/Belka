@@ -54,7 +54,7 @@ const Belka=(()=>{
   g.seatSuits=[0,1,2,3].map(p=>g.eyes[p%2]==='♣'?(p<2?'♣':'♠'):(p<2?'♥':'♦'));
   g.phase='result';return true
  }
- function next(g,{cut=0}={}){
+ function next(g,{cut=0,barrel=false}={}){
   if(g.phase!=='result'||g.round>=12)throw Error('Invalid deal transition');
   return deal({round:g.round+1,dealer:(g.dealer+1)%4,cut,barrel,marks:g.marks,force:g.force,eyes:g.eyes,seatSuits:g.seatSuits})
  }
