@@ -21,7 +21,7 @@ function applyRoom(view,initial=false){
  lastRevision=view.revision;room=activeRoom=view;mode='room';
  if(view.game){const prevEvents=g?.events.length;g=view.game;if(!initial&&prior?.game&&g.events.length>prevEvents)beep(g.phase==='collect');
   if(g.phase==='end')recordResult('net',room.matchId);
-  if(initial||!prior?.game){if(el('dialog').open)closeDialog()}
+  if(initial||!prior?.game||(prior?.game?.phase==='result'&&g.phase==='play')){if(el('dialog').open)closeDialog()}
   render();
   if(g.phase==='result'&&prior?.game?.phase!=='result'&&dialogKey!=='deal')openDialog('shuffle');
  }else if(view.dealing){
