@@ -29,3 +29,16 @@ html[data-appearance=dark] :is(.logicon.red,.error){color:#ffaba3!important}
 .eye-patterns span.revealed{background:#d3b071;color:#45351f;transform:scale(1.04);}
 .eye-pair> b{font-size:10px;opacity:.9;}
 @media(max-width:520px){.eyes-ritual-host{margin-top:5px}.eye-card{height:54px}.eye-ritual{gap:6px}}
+
+
+/* Sliding cover ritual: each mark moves the cover by one eye */
+.eye-card{height:88px;padding:3px 4px;gap:2px;position:relative}
+.eye-window{position:relative;display:block;flex:1;min-height:0;overflow:hidden;border:1px solid #a58a56;border-radius:3px;background:#e9d7ad}
+.eye-underlay{position:absolute;inset:0;display:grid;grid-template-rows:repeat(6,1fr);align-items:center;justify-items:center}
+.eye-symbol{display:grid;place-items:center;width:100%;height:100%;font:700 10px/1 Georgia;color:#8e342f;text-shadow:0 1px 0 #f8e7c7}
+.eye-card.black .eye-symbol{color:#294638}
+.eye-cover{position:absolute;inset:0;display:grid;grid-template-rows:repeat(6,1fr);background:repeating-linear-gradient(135deg,#6c624d 0 3px,#8b7958 3px 5px);border:1px solid #d9bd83;box-shadow:0 1px 4px #392c1d99;transform:translateY(calc(var(--opened,0)*-16.666667%));transition:transform .72s cubic-bezier(.2,.75,.2,1)}
+.eye-cover span{display:grid;place-items:center;min-height:0;color:#e6cf9e;font:700 9px/1 Georgia;border-bottom:1px solid #d5bd8d66;text-shadow:0 1px 2px #2c241b}
+.eye-card-head,.eye-card-foot{flex:0 0 10px}
+@media(max-width:520px){.eye-card{height:76px}.eye-cover{transition-duration:.58s}.eye-symbol{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.eye-cover{transition:none}}
