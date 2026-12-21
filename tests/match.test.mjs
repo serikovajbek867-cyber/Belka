@@ -30,6 +30,7 @@ test('four guest seats play 12 deals, choose sides, reconnect, replay requests a
  await Promise.all([0,1,2,3].map(p=>query(p,'ready',{ready:true})));
  const pending=await query(0,'state'),id=pending.matchId;
  assert.equal(pending.game,null);assert.equal(pending.dealing.round,1);
+ assert.equal((await query(1,'deal',{matchId:id,cut:5},403)).error,'hostOnly');
  const first=await query(0,'deal',{matchId:id,cut:5});
  assert.equal(first.game.round,1);assert.equal(first.game.trump,'♣');assert.ok(first.game.marks[0]+first.game.marks[1]<=1);
  assert.equal(first.hints,false);assert.equal(first.game.force,true);
@@ -161,4 +162,21 @@ test('cut cards move to the bottom, all four hands receive two-card packets, and
   assert.equal(next.dealer,1);
   assert.equal(new Set(next.hands.flat()).size,32);
  }
+});
+
+
+test('online barrel deal gives eight cards to every seat and starts left of dealer',async t=>{
+ const {query,db}=matchServer();t.after(()=>db.close());
+ await query(0,'create');
+ await Promise.all([1,2,3].map(p=>query(p,'join')));
+ await Promise.all([0,1,2,3].map(p=>query(p,'ready',{ready:true})));
+ const pending=await query(0,'state'),id=pending.matchId;
+ const started=await query(0,'deal',{matchId:id,barrel:true});
+ assert.equal(started.game.turn,1);
+ const views=await Promise.all([0,1,2,3].map(p=>query(p,'state')));
+ assert.ok(views.every(v=>v.game.hands[0].length===8));
+ const all=views.map(v=>v.game.hands[0]).flat();
+ assert.equal(all.length,32);
+ assert.equal(new Set(all).size,32);
+ assert.equal((await query(1,'state')).game.turn,0);
 });
