@@ -90,7 +90,7 @@ function selectField(key,opts,val,attr='pref'){return '<label class="field">'+t(
 const speedOpt=['slow','standard','fast'].map(s=>[s,s]),levels=['easy','normal','hard','expert'].map((s,i)=>[i,s]);
 function guide(key){return '<details><summary>'+t(key)+'</summary><p>'+t({deck:'deckText',order:'rankText',follow:'followText',scoring:'scoreText',example:'exampleText'}[key])+'</p></details>'}
 function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dialogKey=key;const dlg=el('dialog');let title=key,body='',back='';
- if(key==='new'){title='menu';body=choice('training','trainingSub','training','bot')+choice('tutorial','tutorialSub','learn','book')+choice('friends','friendsSub','friends','players')+'<div class="row divider">'+button('rules','rules')+button('stats','stats')+button('appearance','appearance')+button('settings','settings')+button('lang','language')+'</div>'}
+ if(key==='new'){title='menu';body=choice('training','trainingSub','training','bot')+choice('tutorial','tutorialSub','learn','book')+choice('friends','friendsSub','friends','players')+'<div class="row divider">'+button('analysis','analysis',false,'chart')+button('rules','rules')+button('stats','stats')+button('appearance','appearance')+button('settings','settings')+button('lang','language')+'</div>'}
  if(key==='training'){back='new';body=selectField('variant',[['base','beta'],['force','force']],prefs.soloVariant||'base')+selectField('level',levels,prefs.level)+selectField('speed',speedOpt,prefs.speed)+toggle('hi')+'<p>'+t('current')+'</p>'+button('start','start',true,'cards')}
  if(key==='friends'){
   if(connection&&room){return openDialog('lobby')}
@@ -103,7 +103,7 @@ function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dia
  if(key==='lobby'&&room){title='online';body='<div class="row"><b class="lobby-code">'+esc(room.code)+'</b>'+button('copy','copy',false,'copy')+'</div><p class="note">'+t(room.game?'tipsRule':'inviteHelp')+'</p><h3>'+t('atTable')+' · '+room.seats.filter(Boolean).length+'/4</h3>'+room.seats.map((s,p)=>'<div class="lobby-seat"><span>'+esc(roomSeatName(s))+' · '+t(seatTypes[p])+'</span><small>'+t(s?(room.game?'atTable':s.ready?'ready':'pending'):'free')+'</small></div>').join('');
   if(!room.game&&room.host){
    if(room.seats.some(p=>p?.bot))body+=button('removeBot','removeBot');
-   else if(room.seats.includes(null))body+=button('addBot','addBot',false,'bot');
+   if(room.seats.filter(p=>p?.bot).length<2&&room.seats.includes(null))body+=button('addBot','addBot',false,'bot');
    const occupied=[2,1,3].filter(i=>room.seats[i]);if(occupied.length)body+='<label class="field">'+t('choosePartner')+'<select data-room="partner">'+(!room.seats[2]?'<option value="">'+t('free')+'</option>':'')+occupied.map(p=>'<option value="'+p+'">'+esc(roomSeatName(room.seats[p]))+'</option>').join('')+'</select></label>';
    body+=selectField('variant',[['base','beta'],['force','force']],room.variant,'room')+toggle('allowHints',room.hints,'room')
   }else if(!room.game)body+='<p>'+t('variant')+' · '+t(room.variant==='force'?'force':'beta')+'</p>';
@@ -116,6 +116,7 @@ function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dia
  if(key==='appearance'){const colors=['#21675c','#813d4b','#55754c','#37516b'];body='<div class="sample">'+avatar(0)+backs(4)+'</div><div class="themes">'+['turquoise','velvet','pasture','night'].map((k,i)=>'<button class="'+(prefs.theme===k?'selected':'')+'" data-theme="'+k+'"><b style="background:'+colors[i]+'"></b>'+t(k)+'</button>').join('')+'</div><label class="field">'+t('size')+'<input type="range" min="0.85" max="1.08" step=".01" value="'+prefs.size+'" data-pref="size"></label>'+['roomBg','tableBg','cardBg','avatar'].map(k=>'<label class="field">'+t(k)+'<input type="file" accept="image/*" data-file="'+k+'"></label>').join('')+button('reset','reset')}
  if(key==='rules'){body='<p class="note">'+t('rulesNote')+'</p><p>'+t('suitRule')+'</p>'+['deck','order','follow','scoring','example'].map(guide).join('')+'<details><summary>'+t('variant')+'</summary><p>'+t('forceText')+'</p></details>'+button('memo','memo',false,'book')}
  if(key==='memo'){body='<p>'+t('followText')+'</p><h3>'+t('order')+'</h3><p>J♣ › J♠ › J♥ › J♦</p><table><tr><th>'+t('rank')+'</th><th>'+t('points')+'</th></tr>'+[['A',11],['10',10],['K',4],['Q',3],['J',2],['7, 8, 9',0]].map(([r,n])=>'<tr><td>'+r+'</td><td>'+n+'</td></tr>').join('')+'</table>'+button('fullHelp','rules')}
+ if(key==='analysis'){title='analysis';body='<p class="note">'+t('analysisNote')+'</p><label class="field">'+t('sampleCount')+'<input id="analysis-count" type="number" min="10" max="100000" step="10" value="1000"></label>'+selectField('analysis-level',levels,2,'analysis')+'<button class="primary" data-act="analyze">'+t('runAnalysis')+'</button><div id="analysis-results" class="stat-grid"></div>'}
  if(key==='stats'){let a=hist.filter(h=>h.mode===statsTab),wins=a.filter(h=>h.outcome==='won').length,losses=a.filter(h=>h.outcome==='lost').length;body='<div class="row option-tabs">'+['training','net'].map(k=>'<button class="secondary '+(statsTab===k?'picked':'')+'" data-stat="'+k+'">'+t(k)+'</button>').join('')+'</div><div class="stat-grid">'+[['games',a.length],['wins',wins],['losses',losses],['draws',a.length-wins-losses]].map(([k,n])=>'<div><b>'+n+'</b><small>'+t(k)+'</small></div>').join('')+'</div><p>'+t('percent')+' · '+(a.length?Math.round(wins*100/a.length):0)+'%</p>'+(a.length?a.slice(0,12).map(h=>'<div class="lobby-seat">'+t(h.outcome)+' · '+h.marks.join(' : ')+'<small>'+new Date(h.date).toLocaleDateString(prefs.lang)+'</small></div>').join(''):'<p>'+t('none')+'</p>')+(statsTab==='net'?'<p class="note">'+t('netNote')+'</p>':'')}
  if(key==='score'){title='scoreMarks';body='<p>'+t('scoreHelp')+'</p><p>'+t('scoreText')+'</p>'+button('review','samplewin')}
  if(key==='samplewin'){title='exampleResult';back='score';body='<div class="sample-score"><strong>'+t('exampleWin')+' · 72 : 48</strong>'+markRow(0,1)+markRow(1,0)+'</div><p>'+t('scoreHelp')+'</p>'+button('continue','close',true)}
@@ -124,7 +125,7 @@ function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dia
 function closeDialog(){if(el('dialog').open)el('dialog').close();dialogKey='';schedule()}
 function joinField(){return '<label class="stack divider">'+t('code')+'<input maxlength="6" id="joincode" autocomplete="off" autocapitalize="characters" placeholder="A7C42F" value="'+esc(joinDraft)+'"></label>'}
 async function copyRoom(){const u=new URL(location.href);u.searchParams.set('room',room.code);u.hash='';try{await navigator.clipboard.writeText(u.href);openDialog('lobby');el('dialog-content').insertAdjacentHTML('beforeend','<p role="status">'+t('copied')+'</p>')}catch{el('dialog-content').insertAdjacentHTML('beforeend','<label class="stack">'+t('noInvite')+'<input readonly id="copyinput" value="'+esc(u.href)+'"></label>');el('copyinput').select()}}
-const modalKeys=['new','training','friends','rules','stats','settings','appearance','language','memo','hints','lobby','chat','score','samplewin'];
+const modalKeys=['new','training','friends','rules','stats','settings','appearance','language','memo','hints','lobby','chat','score','samplewin','analysis'];
 function act(a){if(modalKeys.includes(a)){openDialog(a);return}switch(a){
  case 'home':case 'close':closeDialog();break;
  case 'start':startGame('training',prefs.soloVariant==='force');break;
@@ -136,6 +137,7 @@ function act(a){if(modalKeys.includes(a)){openDialog(a);return}switch(a){
  case 'brightness':prefs.brightness=document.documentElement.dataset.appearance==='dark'?'light':'dark';prefsSave();applyStyle();break;
  case 'create':enterRoom('create');break;case 'join':enterRoom('join',joinDraft.trim().toUpperCase());break;case 'resume':enterRoom('resume',read('last-seat',''));break;
  case 'addBot':case 'removeBot':roomAction(a);break;
+ case 'analyze':if(window.runBelkaAnalysis)window.runBelkaAnalysis();break;
  case 'ready':roomAction('ready',{ready:!room.seats[0].ready});break;case 'leave':roomAction('leave');break;case 'copy':copyRoom();break;
  case 'reset':['theme','size','roomBg','tableBg','cardBg','avatar'].forEach(k=>prefs[k]=defaults[k]);prefsSave();applyStyle();render();openDialog('appearance');break;
  }}
