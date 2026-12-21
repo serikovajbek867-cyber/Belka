@@ -115,7 +115,7 @@ function apply(room, key, input, now) {
     const game=room.game;
     requireState(room.matchId===input.matchId,'tableChanged',409);
     if(action==='play'){
-      requireState(input.round===game.round&&input.trickNo===game.trickNo&&Belka.play(game,seat,input.card),'tableChanged',409);
+      requireState(game&&input.round===game.round&&input.trickNo===game.trickNo&&Belka.play(game,seat,input.card),'tableChanged',409);
       setDeadline(room,now);
     } else if(action==='deal'){
       requireState(room.host===key,'hostOnly',403);
