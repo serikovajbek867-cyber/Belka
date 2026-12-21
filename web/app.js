@@ -135,6 +135,13 @@ function openDialog(key,reset=true){clearTimeout(timer);if(reset)errorMsg='';dia
  if(key==='score'){title='scoreMarks';body='<p>'+t('scoreHelp')+'</p><p>'+t('scoreText')+'</p>'+button('review','samplewin')}
  if(key==='samplewin'){title='exampleResult';back='score';body='<div class="sample-score"><strong>'+t('exampleWin')+' · 72 : 48</strong>'+markRow(0,1)+markRow(1,0)+'</div><p>'+t('scoreHelp')+'</p>'+button('continue','close',true)}
  el('dialog-content').innerHTML='<div class="dialog-head">'+(back?'<button class="xbtn" aria-label="'+t('back')+'" data-act="'+back+'">'+ico('arrow')+'</button>':'')+'<h2 id="dialog-title">'+t(title)+'</h2><button class="xbtn" style="margin-left:auto" data-act="close" aria-label="'+t('close')+'">'+ico('close')+'</button></div><div class="dialog-body">'+body+(errorMsg?'<p class="error" role="alert">'+esc(errorMsg)+'</p>':'')+'</div>';if(!dlg.open)dlg.showModal();
+ if(key==='shuffle'){
+  const nextButton=dlg.querySelector('[data-act="continue-shuffle"]'),cards=[...dlg.querySelectorAll('.shuffle-card')];
+  if(prefs.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   nextButton.disabled=true;let remaining=cards.length;
+   cards.forEach(node=>node.addEventListener('animationend',()=>{if(--remaining===0)nextButton.disabled=false},{once:true}));
+  }
+ }
 }
 function closeDialog(){if(el('dialog').open)el('dialog').close();dialogKey='';schedule()}
 function joinField(){return '<label class="stack divider">'+t('code')+'<input maxlength="6" id="joincode" autocomplete="off" autocapitalize="characters" placeholder="A7C42F" value="'+esc(joinDraft)+'"></label>'}
