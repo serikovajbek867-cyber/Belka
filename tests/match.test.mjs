@@ -28,7 +28,9 @@ test('four guest seats play 12 deals, choose sides, reconnect, replay requests a
  await query(0,'chat',{text:'Сәлем',id:'chat-once'});await query(0,'chat',{text:'Сәлем',id:'chat-once'});
  assert.equal((await query(2,'state')).chat.length,1);
  await Promise.all([0,1,2,3].map(p=>query(p,'ready',{ready:true})));
- const first=await query(0,'state'),id=first.matchId;
+ const pending=await query(0,'state'),id=pending.matchId;
+ assert.equal(pending.game,null);assert.equal(pending.dealing.round,1);
+ const first=await query(0,'deal',{matchId:id,cut:5});
  assert.equal(first.game.round,1);assert.equal(first.game.trump,'♣');assert.ok(first.game.marks[0]+first.game.marks[1]<=1);
  assert.equal(first.hints,false);assert.equal(first.game.force,true);
  let rounds=new Set(),plays=0,lastScore=[0,0],picked=false,replicated=false,reconnected=false;
@@ -46,7 +48,7 @@ test('four guest seats play 12 deals, choose sides, reconnect, replay requests a
    const chooser=views.findIndex(v=>v.game.chooser===0);
    await query(chooser,'side',{symbol:'♥',matchId:id});picked=true;continue
   }
-  if(game.phase==='result'){if(game.round===1)assert.ok(game.marks[0]+game.marks[1]<=1);advance();continue}
+  if(game.phase==='result'){if(game.round===1)assert.ok(game.marks[0]+game.marks[1]<=1);await query(0,'deal',{matchId:id,cut:3});continue}
   if(game.round>1){assert.ok(picked);assert.equal(game.trump,game.seatSuits[game.trumpSeat]);assert.ok(game.eyes.includes('♣')&&game.eyes.includes('♥'))}
   const player=views.findIndex(v=>v.game.turn===0),mine=views[player].game;
   assert.ok(mine.hands.slice(1).flat().every(c=>c===null));
@@ -58,7 +60,8 @@ test('four guest seats play 12 deals, choose sides, reconnect, replay requests a
  }
  assert.equal(plays,384);assert.equal(rounds.size,12);assert.ok(picked&&reconnected);
  await Promise.all([0,1,2,3].map(p=>query(p,'rematch',{matchId:id})));
- const again=await query(2,'state');assert.notEqual(again.matchId,id);assert.equal(again.game.round,1);assert.equal(again.game.trump,'♣');assert.deepEqual(again.game.marks,[0,0]);
+ const again=await query(2,'state');assert.notEqual(again.matchId,id);assert.equal(again.game,null);assert.equal(again.dealing.round,1);
+ const replay=await query(0,'deal',{matchId:again.matchId,cut:0});assert.equal(replay.game.round,1);assert.equal(replay.game.trump,'♣');assert.deepEqual(replay.game.marks,[0,0]);
  db.close()
 });
 test('opening tie, zero eyes, both colour choices and final scoring tie',()=>{
@@ -85,9 +88,9 @@ test('three guests and a server bot play all 12 deals and a rematch',async t=>{
  const lobby=await query(0,'configure',{partner:3,variant:'force'});
  assert.ok(lobby.seats[2].bot && lobby.seats[2].ready);
  await Promise.all(guests.map(p=>query(p,'ready',{ready:true})));
- const first=await query(0,'state');
- const id=first.matchId;
- assert.ok(id);
+ const pending=await query(0,'state');
+ const id=pending.matchId;assert.ok(id);assert.equal(pending.dealing.round,1);
+ const first=await query(0,'deal',{matchId:id,cut:7});assert.equal(first.game.round,1);
  let humanCards=0, botCards=0, finished=false;
  for(let step=0;step<800;step++){
   const views=await Promise.all(guests.map(p=>query(p,'state')));
@@ -116,6 +119,8 @@ test('three guests and a server bot play all 12 deals and a rematch',async t=>{
     await query(player,'play',{matchId:id,round:mine.round,trickNo:mine.trickNo,card:Belka.pick(mine,1)});
     humanCards++;
    }
+  }else if(game.phase==='result'){
+   await query(0,'deal',{matchId:id,cut:2});
   }else{
    if(game.phase==='collect' && game.trickNo===8)assert.equal(game.score[0]+game.score[1],120);
    advance();
@@ -126,9 +131,9 @@ test('three guests and a server bot play all 12 deals and a rematch',async t=>{
  assert.equal(humanCards,288);
  await Promise.all(guests.map(p=>query(p,'rematch',{matchId:id})));
  const replay=await query(0,'state');
- assert.notEqual(replay.matchId,id);
- assert.equal(replay.game.round,1);
+ assert.notEqual(replay.matchId,id);assert.equal(replay.dealing.round,1);
  assert.ok(replay.seats[2].bot);
+ const started=await query(0,'deal',{matchId:replay.matchId,cut:0});assert.equal(started.game.round,1);
 });
 test('the host can add the last seat after all three guests are ready',async t=>{
  const {query,db}=matchServer();
@@ -137,7 +142,8 @@ test('the host can add the last seat after all three guests are ready',async t=>
  await query(1,'join');
  await query(2,'join');
  for(const p of [0,1,2])assert.equal((await query(p,'ready',{ready:true})).game,null);
- assert.equal((await query(0,'addBot')).game.round,1);
+ const pending=await query(0,'addBot');assert.equal(pending.game,null);assert.equal(pending.dealing.round,1);
+ const started=await query(0,'deal',{matchId:pending.matchId,cut:0});assert.equal(started.game.round,1);
 });
 
 
