@@ -87,8 +87,8 @@ function schedule(){
  else if(g.phase==='result'){delay=3500;fn=()=>{pendingNext=true;openDialog('shuffle')}}
  if(fn)timer=setTimeout(()=>{fn();render();schedule()},delay)
 }
-function startGame(m,force=false,dealOptions={}){stopRoomPolling();setRoomUrl('');mode=m;activeRoom=room=null;soloId=randomHex(12);pendingNext=false;g=Belka.deal({force,cut:dealOptions.cut||0,dealer:0});closeDialog();render();schedule()}
-function startDeal(cut=0){if(pendingNext){g=Belka.next(g,{cut});pendingNext=false;closeDialog();render();schedule()}else startGame('training',prefs.soloVariant==='force',{cut})}
+function startGame(m,force=false,dealOptions={}){stopRoomPolling();setRoomUrl('');mode=m;activeRoom=room=null;soloId=randomHex(12);pendingNext=false;g=Belka.deal({force,cut:dealOptions.cut||0,barrel:!!dealOptions.barrel,dealer:0});closeDialog();render();schedule()}
+function startDeal(cut=0,barrel=false){if(pendingNext){g=Belka.next(g,{cut,barrel});pendingNext=false;closeDialog();render();schedule()}else startGame('training',prefs.soloVariant==='force',{cut,barrel})}
 function playCard(c){if(mode==='tutorial'){lessonCard(c);return}if(g.phase!=='play'||g.turn!==0){tell(t('wait'));return}
  if(!Belka.legal(g).includes(c)){tell(t(prefs.explain&&allowedHints()?'illegal':'noCard'));return}
  if(mode==='room'){roomAction('play',{card:c,round:g.round,trickNo:g.trickNo});return}
@@ -153,7 +153,7 @@ function act(a){if(modalKeys.includes(a)){openDialog(a);return}switch(a){
  case 'start':pendingNext=false;openDialog('shuffle');break;
  case 'continue-shuffle':openDialog('deal');break;
  case 'cut-deal':if(mode==='room')roomAction('deal',{cut:+(el('cut-count')?.value||1)});else startDeal(+(el('cut-count')?.value||1));break;
- case 'barrel-deal':if(mode==='room')roomAction('deal',{cut:0});else startDeal(0);break;
+ case 'barrel-deal':if(mode==='room')roomAction('deal',{cut:0,barrel:true});else startDeal(0,true);break;
  case 'rematch':if(mode==='room')roomAction('rematch');else startGame('training',g.force);break;
  case 'learn':setRoomUrl('');lessonStart();break;
  case 'lesson-next':if(lessonIndex===LESSONS.length-1){lessonFinished=true;render()}else lessonStart(lessonIndex+1);break;
